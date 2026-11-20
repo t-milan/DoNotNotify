@@ -119,15 +119,21 @@ fun RulesScreen(
             ?.toSet()
     }
     // Modes: which are on, re-read on resume and re-checked every half minute so one that
-    // ends while the tab is open shows as off (and its rules dim) without leaving the screen.
+    // starts or ends while the tab is open shows it (and its rules dim or light up) in place.
     val modes = remember(rules) { RuleModes.modesOf(rules) }
-    var modeEndTimes by remember { mutableStateOf(RuleModes.endTimes(context)) }
+    var modeStates by remember { mutableStateOf(RuleModes.states(context)) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    fun changeMode(change: (time: Long) -> Unit) {
+        val time = System.currentTimeMillis()
+        change(time)
+        modeStates = RuleModes.states(context)
+        now = time
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                modeEndTimes = RuleModes.endTimes(context)
+                modeStates = RuleModes.states(context)
                 now = System.currentTimeMillis()
             }
         }
@@ -140,7 +146,7 @@ fun RulesScreen(
             now = System.currentTimeMillis()
         }
     }
-    val activeModes = RuleModes.activeAt(modeEndTimes, now)
+    val activeModes = RuleModes.activeAt(modeStates, now)
     /** A rule in a mode that's off can't act, so its card dims like a disabled one. */
     fun isDimmed(rule: BlockerRule) =
         paused || rule.advancedConfig?.mode?.let { it.isNotBlank() && it !in activeModes } == true
@@ -196,17 +202,16 @@ fun RulesScreen(
                 HorizontalDivider()
                 ModeSwitches(
                     modes = modes,
-                    endTimes = modeEndTimes,
+                    states = modeStates,
                     now = now,
                     onTurnOn = { mode, until ->
-                        val time = System.currentTimeMillis()
-                        RuleModes.turnOn(context, mode, until, modesInUse = modes, now = time)
-                        modeEndTimes = RuleModes.endTimes(context)
-                        now = time
+                        changeMode { time -> RuleModes.turnOn(context, mode, until, modes, time) }
                     },
                     onTurnOff = { mode ->
-                        RuleModes.turnOff(context, mode)
-                        modeEndTimes = RuleModes.endTimes(context)
+                        changeMode { time -> RuleModes.turnOff(context, mode, modes, time) }
+                    },
+                    onScheduleChange = { mode, schedule ->
+                        changeMode { time -> RuleModes.setSchedule(context, mode, schedule, modes, time) }
                     }
                 )
                 if (modes.isNotEmpty()) HorizontalDivider()

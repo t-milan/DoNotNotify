@@ -309,9 +309,12 @@ The pattern uses nullable state variables: setting to non-null shows the dialog,
 ### Modes
 
 - A rule with a `mode` name only activates while that mode is on. Every rule naming the same mode (after trimming; names match exactly) is switched on and off together from the Rules tab
-- `RuleModes` stores one end time per mode in SharedPreferences (`rule_modes`): `FOREVER` for "until you turn it off", otherwise a timestamp. A mode is on while its end time is ahead of now, so it ends on time with no alarm, even across a restart or reboot
+- `RuleModes` stores a `ModeState` per mode in SharedPreferences (`modes`, as JSON): `onUntil` (switched on by hand; `FOREVER` = until turned off), an optional weekly `ModeSchedule`, and `pausedUntil`. A mode is on while `onUntil` is ahead, or while its schedule has it on and no pause is ahead. Every change is an end time compared with the clock, never an alarm, so modes turn on and off on time even across a reboot
+- A schedule's days and hours mean what they mean on a rule (it is evaluated through `RuleConditions`, and edited with the rule editor's own day and time editors), except that its end time is exclusive, as in Do Not Disturb schedules: 09:00 – 17:00 is off at 17:00. Hours that cross midnight belong to the day they start
+- Switching a mode off by hand while its schedule has it on pauses it until that scheduled stretch ends, so it comes back next time. Switching it on lifts a pause; changing the schedule drops one
+- `RuleModes.nextChange()` finds when a mode next turns on or off by checking only the moments its state can change (hand-set end times, the schedule's start, end and midnight over the next 8 days). The Rules tab shows it as "On until …" / "Off until …"
 - The listener reads the modes that are on into `MatchContext.activeModes` once per notification. Null there means unknown (UI re-evaluations), which doesn't exclude a rule, as with `deviceInUse`
-- Turning a mode on offers 1 hour, the rest of today (next midnight), a clock time (the next time the clock shows it, so 08:00 picked in the evening means tomorrow) or until turned off. It also forgets ended modes and modes no rule uses any more
+- Turning a mode on offers 1 hour, the rest of today (next midnight), a clock time (the next time the clock shows it, so 08:00 picked in the evening means tomorrow) or until turned off. Every write also forgets passed end times and modes no rule uses any more
 - Exports keep the mode, since they're the user's own backup. Community shares drop it: the name is personal, and a shared rule tied to it would never apply for anyone else
 
 ### Hit Counting
