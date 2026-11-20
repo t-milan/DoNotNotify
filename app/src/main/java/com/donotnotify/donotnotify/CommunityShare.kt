@@ -98,10 +98,13 @@ object CommunityShare {
     /**
      * The rule as a standard export envelope ([RuleExportSerializer] — `id` and
      * `hitCount` never leave the device). Shown verbatim in the preview dialog and
-     * embedded in the prefilled issue body.
+     * embedded in the prefilled issue body. The rule's mode is left out: its name is the
+     * user's own, and a shared rule tied to it would never apply for anyone else.
      */
-    fun contributionJson(rule: BlockerRule, locale: String? = null): String =
-        RuleExportSerializer.toJson(RuleExport(locale = locale, rules = listOf(rule)))
+    fun contributionJson(rule: BlockerRule, locale: String? = null): String {
+        val shared = rule.copy(advancedConfig = rule.advancedConfig?.copy(mode = null))
+        return RuleExportSerializer.toJson(RuleExport(locale = locale, rules = listOf(shared)))
+    }
 
     /**
      * Everything the share dialog needs. [prefilled] tells the UI which flow it is:

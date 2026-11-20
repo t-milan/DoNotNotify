@@ -81,6 +81,20 @@ class CommunityShareTest {
     }
 
     @Test
+    fun `a rule's mode is not shared, but its other options are`() {
+        val withMode = rule().copy(
+            advancedConfig = AdvancedRuleConfig(mode = "My secret day off", deviceUsage = DeviceUsage.NOT_IN_USE)
+        )
+        val payload = CommunityShare.sharePayload(withMode)
+        for (content in listOf(payload.json) + params(payload.url).values) {
+            assertFalse(content.contains("My secret day off"))
+        }
+        val imported = (RuleImport.parse(payload.json) as ImportResult.Success).rules.single()
+        assertNull(imported.advancedConfig?.mode)
+        assertEquals(DeviceUsage.NOT_IN_USE, imported.advancedConfig?.deviceUsage)
+    }
+
+    @Test
     fun `blank appName falls back to packageName in title`() {
         val payload = CommunityShare.sharePayload(rule().copy(appName = " "))
         assertEquals("[Contribution] com.flipkart.android", params(payload.url)["title"])

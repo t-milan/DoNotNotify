@@ -306,6 +306,14 @@ The pattern uses nullable state variables: setting to non-null shows the dialog,
 - With a time window that crosses midnight, the hours after midnight belong to the day the window started, as in Do Not Disturb schedules: Friday with 22:00 to 07:00 covers Friday night through 07:00 Saturday
 - The picker shows the locale's week order (Sunday first in the US, Monday first in most of Europe) and never lets the last day be cleared
 
+### Modes
+
+- A rule with a `mode` name only activates while that mode is on. Every rule naming the same mode (after trimming; names match exactly) is switched on and off together from the Rules tab
+- `RuleModes` stores one end time per mode in SharedPreferences (`rule_modes`): `FOREVER` for "until you turn it off", otherwise a timestamp. A mode is on while its end time is ahead of now, so it ends on time with no alarm, even across a restart or reboot
+- The listener reads the modes that are on into `MatchContext.activeModes` once per notification. Null there means unknown (UI re-evaluations), which doesn't exclude a rule, as with `deviceInUse`
+- Turning a mode on offers 1 hour, the rest of today (next midnight), a clock time (the next time the clock shows it, so 08:00 picked in the evening means tomorrow) or until turned off. It also forgets ended modes and modes no rule uses any more
+- Exports keep the mode, since they're the user's own backup. Community shares drop it: the name is personal, and a shared rule tied to it would never apply for anyone else
+
 ### Hit Counting
 
 - Each time a rule matches, its `hitCount` is incremented

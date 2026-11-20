@@ -57,7 +57,13 @@ data class AdvancedRuleConfig(
      * Only apply the rule on these days; null or empty means every day. With a time window that
      * spans midnight, a day covers the window that starts on it (`RuleConditions.isOnScheduledDay`).
      */
-    val daysOfWeek: Set<Weekday>? = null
+    val daysOfWeek: Set<Weekday>? = null,
+    /**
+     * Only apply the rule while the mode of this name is switched on (`RuleModes`), e.g. "Day
+     * off"; null means the rule doesn't belong to a mode. Modes are identified by name alone:
+     * every rule naming the same mode is switched on and off together.
+     */
+    val mode: String? = null
 ) : Parcelable
 
 @Keep

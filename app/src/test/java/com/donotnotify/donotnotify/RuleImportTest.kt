@@ -99,6 +99,29 @@ class RuleImportTest {
     }
 
     @Test
+    fun `mode names import tidied, and a blank one means no mode`() {
+        val s = successOf(
+            """[
+                {"packageName":"a","textFilter":"x","advancedConfig":{"mode":"  Day   off "}},
+                {"packageName":"b","textFilter":"x","advancedConfig":{"mode":"   "}},
+                {"packageName":"c","textFilter":"x","advancedConfig":{"mode":"${"y".repeat(100)}"}},
+                {"packageName":"d","textFilter":"x","advancedConfig":{"isTimeLimitEnabled":true}}
+            ]"""
+        )
+        assertEquals("Day off", s.rules[0].advancedConfig?.mode)
+        assertNull(s.rules[1].advancedConfig?.mode)
+        assertEquals(RuleModes.MAX_NAME_LENGTH, s.rules[2].advancedConfig?.mode?.length)
+        assertNull(s.rules[3].advancedConfig?.mode)
+    }
+
+    @Test
+    fun `a mode survives an export round trip`() {
+        val rule = BlockerRule(packageName = "a", textFilter = "x", advancedConfig = AdvancedRuleConfig(mode = "Day off"))
+        val json = RuleExportSerializer.toJson(RuleExport(rules = listOf(rule)))
+        assertEquals("Day off", successOf(json).rules.single().advancedConfig?.mode)
+    }
+
+    @Test
     fun `days of the week survive an export round trip`() {
         val rule = BlockerRule(
             packageName = "a",

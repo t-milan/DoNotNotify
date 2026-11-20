@@ -184,6 +184,9 @@ object RuleImport {
             ?.toSet()
             ?.takeIf { it.isNotEmpty() }
 
+        // A blank mode name means no mode; a long one is cut to what the editor allows.
+        val mode = RuleModes.normalizeName(raw.advancedConfig?.mode)
+
         return raw.copy(
             packageName = pkg,
             titleFilter = title,
@@ -191,7 +194,11 @@ object RuleImport {
             titleMatchType = titleMatch,
             textMatchType = textMatch,
             ruleType = ruleType,
-            advancedConfig = raw.advancedConfig?.copy(throttleSeconds = throttleSeconds, daysOfWeek = daysOfWeek)
+            advancedConfig = raw.advancedConfig?.copy(
+                throttleSeconds = throttleSeconds,
+                daysOfWeek = daysOfWeek,
+                mode = mode
+            )
         )
     }
 

@@ -44,6 +44,25 @@ class NotificationDecisionTest {
     }
 
     @Test
+    fun `denylist in a mode blocks only while the mode is on`() {
+        val rules = listOf(deny("Standup").copy(advancedConfig = AdvancedRuleConfig(mode = "Day off")))
+        val modeOn = MatchContext(minuteOfDay = 0, dayOfWeek = Weekday.MONDAY, activeModes = setOf("Day off"))
+        val modeOff = MatchContext(minuteOfDay = 0, dayOfWeek = Weekday.MONDAY, activeModes = emptySet())
+        assertTrue(RuleMatcher.planNotificationDecision(rules, "p", "Standup", null, false, modeOn).isBlocked)
+        assertFalse(RuleMatcher.planNotificationDecision(rules, "p", "Standup", null, false, modeOff).isBlocked)
+        assertTrue(RuleMatcher.planNotificationDecision(rules, "p", "Standup", null, false, modeOff).matchedRuleIndices.isEmpty())
+    }
+
+    @Test
+    fun `allowlist in a mode that is off does not gate the app`() {
+        val rules = listOf(allow("John").copy(advancedConfig = AdvancedRuleConfig(mode = "Day off")))
+        val modeOff = MatchContext(minuteOfDay = 0, dayOfWeek = Weekday.MONDAY, activeModes = emptySet())
+        val modeOn = modeOff.copy(activeModes = setOf("Day off"))
+        assertFalse(RuleMatcher.planNotificationDecision(rules, "p", "Promo", null, false, modeOff).isBlocked)
+        assertTrue(RuleMatcher.planNotificationDecision(rules, "p", "Promo", null, false, modeOn).isBlocked)
+    }
+
+    @Test
     fun `allowlist limited to phone not in use gates only while not in use`() {
         val rules = listOf(allow("John").copy(advancedConfig = AdvancedRuleConfig(deviceUsage = DeviceUsage.NOT_IN_USE)))
         val inUse = MatchContext(minuteOfDay = 0, dayOfWeek = Weekday.MONDAY, deviceInUse = true)

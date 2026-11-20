@@ -9,6 +9,7 @@ An Android app that filters and blocks unwanted notifications using customizable
 - **Notification Stacking** - STACK rules don't block; they collapse chatty apps into a single expandable notification group so you keep the notifications without the clutter
 - **Pattern Matching** - Match notification title/text using simple contains or regex patterns
 - **Conditional Rules** - Limit rules to specific hours, or to when your phone is (or isn't) in use
+- **Modes** - Group rules into a mode such as "Day off" and switch them all on together, for an hour, the rest of the day, until a time you pick, or until you turn it off
 - **Throttling** - THROTTLE rules let one matching notification through, then block repeats for a set time
 - **Prebuilt Rules** - 40+ pre-configured rules for popular apps (e-commerce promos, social media, etc.)
 - **Auto-Install Rules** - Automatically adds relevant prebuilt rules when you install supported apps

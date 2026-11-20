@@ -139,6 +139,16 @@ class StackedNotificationManagerTest {
     }
 
     @Test
+    fun `a mode changes the key only when set`() {
+        val base = BlockerRule(packageName = "p", titleFilter = "x", ruleType = RuleType.STACK)
+        val key = { r: BlockerRule -> StackedNotificationManager.groupKeyFor("p", r) }
+        val dayOff = base.copy(advancedConfig = AdvancedRuleConfig(mode = "Day off"))
+        val focus = base.copy(advancedConfig = AdvancedRuleConfig(mode = "Focus"))
+        assertEquals(3, listOf(base.copy(advancedConfig = AdvancedRuleConfig()), dayOff, focus).map(key).toSet().size)
+        assertEquals(key(base.copy(advancedConfig = AdvancedRuleConfig())), key(base.copy(advancedConfig = AdvancedRuleConfig(mode = " "))))
+    }
+
+    @Test
     fun `throttle length does not change the key`() {
         // Only THROTTLE rules use it (it's cleared from other types on save), so it must not re-key.
         val timed = AdvancedRuleConfig(isTimeLimitEnabled = true, startTimeHour = 22, endTimeHour = 7)

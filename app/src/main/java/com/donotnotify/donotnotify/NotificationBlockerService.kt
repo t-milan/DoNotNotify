@@ -154,7 +154,10 @@ class NotificationBlockerService : NotificationListenerService() {
         // throttled, history is still recorded, and each rule keeps its own enabled flag.
         val rules = if (RulesPause.isPaused(this)) emptyList() else ruleStorage.getRules()
         val wasOngoing = (sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
-        val matchContext = MatchContext.now(deviceInUse = isDeviceInUse())
+        val matchContext = MatchContext.now(
+            deviceInUse = isDeviceInUse(),
+            activeModes = RuleModes.activeModes(this, currentTime)
+        )
         val decision = RuleMatcher.planNotificationDecision(
             rules, packageName, title, text, wasOngoing, matchContext
         )

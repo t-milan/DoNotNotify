@@ -17,15 +17,21 @@ data class MatchContext(
      * Screen on and unlocked, or null when unknown — e.g. when the UI re-evaluates a rule
      * long after the notification arrived. Usage conditions don't exclude a rule when unknown.
      */
-    val deviceInUse: Boolean? = null
+    val deviceInUse: Boolean? = null,
+    /**
+     * The modes switched on right now (`RuleModes.activeModes`), or null when unknown. Like
+     * [deviceInUse], an unknown state doesn't exclude a rule that belongs to a mode.
+     */
+    val activeModes: Set<String>? = null
 ) {
     companion object {
-        fun now(deviceInUse: Boolean? = null): MatchContext {
+        fun now(deviceInUse: Boolean? = null, activeModes: Set<String>? = null): MatchContext {
             val now = Calendar.getInstance()
             return MatchContext(
                 minuteOfDay = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE),
                 dayOfWeek = Weekday.fromCalendarDay(now.get(Calendar.DAY_OF_WEEK)),
-                deviceInUse = deviceInUse
+                deviceInUse = deviceInUse,
+                activeModes = activeModes
             )
         }
     }
@@ -33,8 +39,8 @@ data class MatchContext(
 
 /**
  * The "only apply when…" half of [AdvancedRuleConfig]: conditions that decide whether a rule is
- * active at all (time window, days of the week, phone usage), before its title/text filters are
- * considered. A rule
+ * active at all (mode, time window, days of the week, phone usage), before its title/text filters
+ * are considered. A rule
  * is active only when every enabled condition holds. The UI counterpart is
  * `ui.components.RuleOptions`.
  */
@@ -42,11 +48,16 @@ object RuleConditions {
 
     fun isActive(config: AdvancedRuleConfig?, context: MatchContext): Boolean {
         if (config == null) return true
+        config.mode?.takeIf { it.isNotBlank() }?.let { if (!isModeOn(it, context.activeModes)) return false }
         if (config.isTimeLimitEnabled && !isWithinTimeWindow(config, context.minuteOfDay)) return false
         config.daysOfWeek?.takeIf { it.isNotEmpty() }?.let { if (!isOnScheduledDay(config, it, context)) return false }
         config.deviceUsage?.let { if (!matchesDeviceUsage(it, context.deviceInUse)) return false }
         return true
     }
+
+    /** A rule's mode holds while the mode is on, and when which modes are on isn't known. */
+    fun isModeOn(mode: String, activeModes: Set<String>?): Boolean =
+        activeModes == null || mode in activeModes
 
     fun matchesDeviceUsage(usage: DeviceUsage, deviceInUse: Boolean?): Boolean = when (usage) {
         DeviceUsage.IN_USE -> deviceInUse != false

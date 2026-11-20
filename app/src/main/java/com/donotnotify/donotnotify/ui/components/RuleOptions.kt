@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,12 +24,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccessAlarms
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +54,8 @@ import com.donotnotify.donotnotify.BlockerRule
 import com.donotnotify.donotnotify.DeviceUsage
 import com.donotnotify.donotnotify.R
 import com.donotnotify.donotnotify.RuleConditions
+import com.donotnotify.donotnotify.RuleModes
+import com.donotnotify.donotnotify.RuleStorage
 import com.donotnotify.donotnotify.RuleType
 import com.donotnotify.donotnotify.Weekday
 import java.util.Locale
@@ -96,6 +103,7 @@ interface RuleOption {
 
 /** Every rule option, in display order. */
 val RULE_OPTIONS: List<RuleOption> = listOf(
+    ModeOption,
     TimeWindowOption,
     DaysOfWeekOption,
     DeviceUsageOption
@@ -112,12 +120,73 @@ fun BlockerRule.activeRuleOptions(): List<RuleOption> {
 
 /**
  * Switches off options [ruleType] doesn't offer, and drops a throttle length from a rule that
- * isn't THROTTLE, so a type change can't leave a hidden setting behind.
+ * isn't THROTTLE, so a type change can't leave a hidden setting behind. Also tidies the mode
+ * name as typed, so a mode left unnamed is switched off rather than saved blank.
  */
 fun AdvancedRuleConfig.withOnlyOptionsFor(ruleType: RuleType): AdvancedRuleConfig =
     RULE_OPTIONS.filterNot { it.appliesTo(ruleType) }
         .fold(this) { config, option -> option.setOn(config, false) }
         .let { if (ruleType == RuleType.THROTTLE) it else it.copy(throttleSeconds = null) }
+        .let { it.copy(mode = RuleModes.normalizeName(it.mode)) }
+
+object ModeOption : RuleOption {
+    override val section = RuleOptionSection.CONDITION
+    override val icon = Icons.Filled.ToggleOn
+
+    override fun appliesTo(ruleType: RuleType) = true
+    override fun isOn(config: AdvancedRuleConfig) = config.mode != null
+
+    // On but still unnamed is an empty name, so the editor can show an empty field.
+    override fun setOn(config: AdvancedRuleConfig, on: Boolean) =
+        config.copy(mode = if (on) config.mode ?: "" else null)
+
+    @Composable
+    override fun title() = stringResource(R.string.rule_condition_mode)
+
+    @Composable
+    override fun description() = stringResource(R.string.rule_condition_mode_desc)
+
+    @Composable
+    override fun summary(config: AdvancedRuleConfig) =
+        config.mode?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.mode_summary, it) }.orEmpty()
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    override fun Editor(config: AdvancedRuleConfig, onChange: (AdvancedRuleConfig) -> Unit) {
+        val name = config.mode ?: return
+        val context = LocalContext.current
+        // The modes other rules already use, so joining one is a tap rather than retyping its name.
+        val existing = remember { RuleModes.modesOf(RuleStorage(context).getRules()) }
+        OutlinedTextField(
+            value = name,
+            onValueChange = { onChange(config.copy(mode = it.take(RuleModes.MAX_NAME_LENGTH))) },
+            label = { Text(stringResource(R.string.mode_name)) },
+            placeholder = { Text(stringResource(R.string.mode_name_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        val suggestions = existing.filterNot { it == RuleModes.normalizeName(name) }
+        if (suggestions.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                suggestions.forEach { mode ->
+                    SuggestionChip(
+                        onClick = { onChange(config.copy(mode = mode)) },
+                        label = { Text(mode) }
+                    )
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.mode_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+        )
+    }
+}
 
 object TimeWindowOption : RuleOption {
     override val section = RuleOptionSection.CONDITION

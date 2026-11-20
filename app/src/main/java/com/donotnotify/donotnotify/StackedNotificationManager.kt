@@ -194,7 +194,8 @@ object StackedNotificationManager {
             // their keys (and their live stacks) across the upgrade that introduced them.
             cfg?.deviceUsage?.let { "deviceUsage=${it.name}" },
             cfg?.daysOfWeek?.filterNotNull()?.takeIf { it.isNotEmpty() }
-                ?.let { days -> "daysOfWeek=" + days.sorted().joinToString(",") { it.name } }
+                ?.let { days -> "daysOfWeek=" + days.sorted().joinToString(",") { it.name } },
+            cfg?.mode?.takeIf { it.isNotBlank() }?.let { "mode=$it" }
         )
         val canon = buildString {
             for (f in fields) {

@@ -29,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,11 +67,14 @@ import com.donotnotify.donotnotify.ExternalLinks
 import com.donotnotify.donotnotify.PrebuiltRuleReconciler
 import com.donotnotify.donotnotify.PrebuiltRulesRepository
 import com.donotnotify.donotnotify.R
+import com.donotnotify.donotnotify.RuleModes
 import com.donotnotify.donotnotify.RuleType
 import com.donotnotify.donotnotify.StackChannels
 import com.donotnotify.donotnotify.StackedNotificationManager
 import com.donotnotify.donotnotify.ui.components.EmptyState
+import com.donotnotify.donotnotify.ui.components.ModeSwitches
 import com.donotnotify.donotnotify.ui.components.RuleOptionIcons
+import kotlinx.coroutines.delay
 import com.donotnotify.donotnotify.ui.components.appLabel
 import com.donotnotify.donotnotify.ui.components.icon
 import com.donotnotify.donotnotify.ui.components.label
@@ -114,6 +118,33 @@ fun RulesScreen(
             ?.map { CommunityShare.signatureOf(it) }
             ?.toSet()
     }
+    // Modes: which are on, re-read on resume and re-checked every half minute so one that
+    // ends while the tab is open shows as off (and its rules dim) without leaving the screen.
+    val modes = remember(rules) { RuleModes.modesOf(rules) }
+    var modeEndTimes by remember { mutableStateOf(RuleModes.endTimes(context)) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                modeEndTimes = RuleModes.endTimes(context)
+                now = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(MODE_REFRESH_MILLIS)
+            now = System.currentTimeMillis()
+        }
+    }
+    val activeModes = RuleModes.activeAt(modeEndTimes, now)
+    /** A rule in a mode that's off can't act, so its card dims like a disabled one. */
+    fun isDimmed(rule: BlockerRule) =
+        paused || rule.advancedConfig?.mode?.let { it.isNotBlank() && it !in activeModes } == true
+
     // Share flow: nudge → in-app preview of the exact payload → browser only on confirm.
     var shareDialogRule by remember { mutableStateOf<BlockerRule?>(null) }
     shareDialogRule?.let { rule ->
@@ -163,6 +194,22 @@ fun RulesScreen(
                     )
                 }
                 HorizontalDivider()
+                ModeSwitches(
+                    modes = modes,
+                    endTimes = modeEndTimes,
+                    now = now,
+                    onTurnOn = { mode, until ->
+                        val time = System.currentTimeMillis()
+                        RuleModes.turnOn(context, mode, until, modesInUse = modes, now = time)
+                        modeEndTimes = RuleModes.endTimes(context)
+                        now = time
+                    },
+                    onTurnOff = { mode ->
+                        RuleModes.turnOff(context, mode)
+                        modeEndTimes = RuleModes.endTimes(context)
+                    }
+                )
+                if (modes.isNotEmpty()) HorizontalDivider()
                 Text(
                     text = stringResource(R.string.rules_auto_block_desc),
                     style = MaterialTheme.typography.bodyMedium,
@@ -179,7 +226,7 @@ fun RulesScreen(
                         RuleCard(
                             rule = appRules[0],
                             showAppName = true,
-                            dimmed = paused,
+                            dimmed = isDimmed(appRules[0]),
                             showCommunityNudge = CommunityShare.isNudgeEligible(appRules[0], nudgeDismissed, prebuiltSignatures),
                             onShareToCommunity = { shareDialogRule = appRules[0] },
                             onDismissNudge = { dismissNudge(appRules[0].id) },
@@ -208,7 +255,7 @@ fun RulesScreen(
                         RuleCard(
                             rule = rule,
                             showAppName = false,
-                            dimmed = paused,
+                            dimmed = isDimmed(rule),
                             modifier = Modifier.padding(start = 8.dp),
                             showCommunityNudge = CommunityShare.isNudgeEligible(rule, nudgeDismissed, prebuiltSignatures),
                             onShareToCommunity = { shareDialogRule = rule },
@@ -239,6 +286,9 @@ fun RulesScreen(
         }
     }
 }
+
+/** How often the Rules tab re-checks whether a mode has ended. */
+private const val MODE_REFRESH_MILLIS = 30_000L
 
 /** Cap on the JSON characters rendered in the preview — display only, copy/share always carry it all. */
 private const val SHARE_PREVIEW_MAX_CHARS = 4000

@@ -52,6 +52,41 @@ class RuleConditionsTest {
     }
 
     @Test
+    fun `a rule in a mode applies only while that mode is on`() {
+        val config = AdvancedRuleConfig(mode = "Day off")
+        assertTrue(RuleConditions.isActive(config, MatchContext(0, Weekday.MONDAY, activeModes = setOf("Day off"))))
+        assertTrue(RuleConditions.isActive(config, MatchContext(0, Weekday.MONDAY, activeModes = setOf("Focus", "Day off"))))
+        assertFalse(RuleConditions.isActive(config, MatchContext(0, Weekday.MONDAY, activeModes = setOf("Focus"))))
+        assertFalse(RuleConditions.isActive(config, MatchContext(0, Weekday.MONDAY, activeModes = emptySet())))
+    }
+
+    @Test
+    fun `mode names match exactly`() {
+        val config = AdvancedRuleConfig(mode = "Day off")
+        assertFalse(RuleConditions.isActive(config, MatchContext(0, Weekday.MONDAY, activeModes = setOf("day off"))))
+    }
+
+    @Test
+    fun `mode condition does not exclude a rule when the modes are unknown`() {
+        assertTrue(RuleConditions.isActive(AdvancedRuleConfig(mode = "Day off"), MatchContext(0, Weekday.MONDAY, activeModes = null)))
+    }
+
+    @Test
+    fun `a rule without a mode ignores which modes are on`() {
+        for (config in listOf(AdvancedRuleConfig(), AdvancedRuleConfig(mode = ""), AdvancedRuleConfig(mode = "  "))) {
+            assertTrue(RuleConditions.isActive(config, MatchContext(0, Weekday.MONDAY, activeModes = emptySet())))
+        }
+    }
+
+    @Test
+    fun `a mode that is on still needs the rule's other conditions`() {
+        val config = window(9, 0, 17, 0).copy(mode = "Day off")
+        val modeOn = setOf("Day off")
+        assertTrue(RuleConditions.isActive(config, MatchContext(12 * 60, Weekday.MONDAY, activeModes = modeOn)))
+        assertFalse(RuleConditions.isActive(config, MatchContext(20 * 60, Weekday.MONDAY, activeModes = modeOn)))
+    }
+
+    @Test
     fun `in-use condition follows device state`() {
         val config = AdvancedRuleConfig(deviceUsage = DeviceUsage.IN_USE)
         assertTrue(RuleConditions.isActive(config, MatchContext(0, Weekday.MONDAY, deviceInUse = true)))
